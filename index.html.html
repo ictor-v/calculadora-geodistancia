@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GeoDistância — Calculadora de Distância Geográfica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0d12;
+      --surface: #111520;
+      --surface2: #171c2a;
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.14);
+      --accent: #00e5a0;
+      --accent2: #7c6ff7;
+      --accent3: #ff6b4a;
+      --text: #e8ecf4;
+      --muted: #6b7590;
+      --muted2: #8a94b0;
+      --font-display: 'Syne', sans-serif;
+      --font-mono: 'DM Mono', monospace;
+      --font-body: 'DM Sans', sans-serif;
+      --r: 12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 20% 10%, rgba(0,229,160,0.07) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 80% 80%, rgba(124,111,247,0.08) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 5rem;
+    }
+
+    header {
+      margin-bottom: 3rem;
+      animation: fadeDown 0.6s ease both;
+    }
+
+    .logo-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+      background: rgba(0,229,160,0.08);
+      padding: 5px 12px;
+      border-radius: 99px;
+      border: 1px solid rgba(0,229,160,0.2);
+    }
+
+    .logo-tag::before {
+      content: '';
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 0%, #a0b4d6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.75rem;
+    }
+
+    h1 span {
+      background: linear-gradient(135deg, var(--accent) 0%, #00b37a 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      font-size: 15px;
+      color: var(--muted2);
+      font-weight: 300;
+      line-height: 1.6;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 1.5rem;
+      transition: border-color 0.2s;
+    }
+
+    .card:hover { border-color: var(--border2); }
+
+    .card-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot-a { color: var(--accent2); }
+    .dot-b { color: var(--accent3); }
+
+    .dot-a::before { content: ''; display:inline-block; width:8px;height:8px;border-radius:50%;background:var(--accent2);margin-right:4px; }
+    .dot-b::before { content: ''; display:inline-block; width:8px;height:8px;border-radius:50%;background:var(--accent3);margin-right:4px; }
+
+    .points-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 1rem;
+      align-items: center;
+      margin-bottom: 1.25rem;
+    }
+
+    .swap-btn {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--border2);
+      background: var(--surface2);
+      color: var(--muted2);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+      flex-shrink: 0;
+      align-self: center;
+      margin-top: 1.5rem;
+    }
+
+    .swap-btn:hover { background: var(--border2); color: var(--text); transform: rotate(180deg); }
+
+    .field-group { display: flex; flex-direction: column; gap: 10px; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    input[type="number"] {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      padding: 10px 14px;
+      outline: none;
+      width: 100%;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      -moz-appearance: textfield;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+    input[type="number"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,229,160,0.12);
+    }
+
+    input[type="number"]::placeholder { color: var(--muted); }
+
+    .loc-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted2);
+      font-family: var(--font-body);
+      font-size: 12px;
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: center; gap: 6px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .loc-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,229,160,0.05); }
+
+    .loc-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 1.5rem;
+    }
+
+    .btn-calc {
+      flex: 1;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      color: #021a10;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 14px 24px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+
+    .btn-calc:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,229,160,0.25); }
+    .btn-calc:active { transform: translateY(0); }
+
+    .btn-clear {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--muted2);
+      font-family: var(--font-body);
+      font-size: 14px;
+      padding: 14px 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-clear:hover { border-color: var(--border2); color: var(--text); }
+
+    .error {
+      background: rgba(255,107,74,0.08);
+      border: 1px solid rgba(255,107,74,0.25);
+      border-radius: 8px;
+      color: #ff6b4a;
+      font-size: 13px;
+      padding: 10px 14px;
+      margin-top: 10px;
+      display: none;
+      font-family: var(--font-mono);
+    }
+
+    .results {
+      display: none;
+      margin-top: 1.5rem;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes fadeDown { from{opacity:0;transform:translateY(-16px)} to{opacity:1;transform:translateY(0)} }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 1rem;
+    }
+
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 1.25rem 1rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .metric-card:first-child { border-color: rgba(0,229,160,0.25); }
+    .metric-card:first-child::before { content:''; position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%, rgba(0,229,160,0.08) 0%, transparent 70%); pointer-events:none; }
+
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .metric-value {
+      font-family: var(--font-display);
+      font-size: clamp(1.4rem, 3vw, 2rem);
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .metric-card:first-child .metric-value { color: var(--accent); }
+
+    .metric-unit {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .map-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      overflow: hidden;
+    }
+
+    .map-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .map-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+    }
+
+    .map-footer {
+      padding: 8px 16px;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .action-btns {
+      display: flex;
+      gap: 8px;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .sec-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted2);
+      font-family: var(--font-body);
+      font-size: 13px;
+      padding: 9px 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: center; gap: 7px;
+    }
+
+    .sec-btn:hover { border-color: var(--border2); color: var(--text); background: var(--surface2); }
+
+    .sec-btn svg { width: 15px; height: 15px; }
+
+    footer {
+      text-align: center;
+      margin-top: 4rem;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 600px) {
+      .points-grid { grid-template-columns: 1fr; }
+      .swap-btn { width: 100%; border-radius: 8px; margin-top: 0; height: 36px; transform: none !important; }
+      .metrics-grid { grid-template-columns: 1fr 1fr; }
+      .metrics-grid .metric-card:last-child { grid-column: 1 / -1; }
+      .action-btns { flex-direction: column; }
+      .sec-btn { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+
+  <div class="container">
+    <header>
+      <div class="logo-tag">Fórmula de Haversine · WGS-84</div>
+      <h1>Geo<span>Distância</span></h1>
+      <p class="subtitle">Calcule a distância real entre dois pontos na superfície da Terra<br>usando coordenadas geográficas de latitude e longitude.</p>
+    </header>
+
+    <div class="card">
+      <div class="points-grid">
+        <!-- Ponto A -->
+        <div>
+          <div class="card-label dot-a">Ponto A — Origem</div>
+          <div class="field-group">
+            <div class="field">
+              <label>Latitude</label>
+              <input type="number" id="lat1" placeholder="-19.9167" step="any">
+            </div>
+            <div class="field">
+              <label>Longitude</label>
+              <input type="number" id="lon1" placeholder="-43.9345" step="any">
+            </div>
+            <button class="loc-btn" onclick="useMyLocation('A')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+              Usar minha localização
+            </button>
+          </div>
+        </div>
+
+        <!-- Swap -->
+        <button class="swap-btn" onclick="swapPoints()" title="Inverter pontos">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+        </button>
+
+        <!-- Ponto B -->
+        <div>
+          <div class="card-label dot-b">Ponto B — Destino</div>
+          <div class="field-group">
+            <div class="field">
+              <label>Latitude</label>
+              <input type="number" id="lat2" placeholder="-23.5505" step="any">
+            </div>
+            <div class="field">
+              <label>Longitude</label>
+              <input type="number" id="lon2" placeholder="-46.6333" step="any">
+            </div>
+            <button class="loc-btn" onclick="useMyLocation('B')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+              Usar minha localização
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn-calc" onclick="calcular()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10H3M21 6H3M21 14H3M21 18H3"/></svg>
+          Calcular distância
+        </button>
+        <button class="btn-clear" onclick="limpar()">Limpar</button>
+      </div>
+
+      <div class="error" id="error-msg"></div>
+    </div>
+
+    <div class="results" id="results">
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Distância</div>
+          <div class="metric-value" id="res-km">—</div>
+          <div class="metric-unit">quilômetros</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Distância</div>
+          <div class="metric-value" id="res-mi">—</div>
+          <div class="metric-unit">milhas</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Azimute</div>
+          <div class="metric-value" id="res-az">—</div>
+          <div class="metric-unit">graus (°)</div>
+        </div>
+      </div>
+
+      <div class="map-card">
+        <div class="map-header">
+          <span class="map-title">Visualização geográfica</span>
+          <span class="map-title" id="map-coords" style="color:var(--muted)"></span>
+        </div>
+        <canvas id="map-canvas" height="260"></canvas>
+        <div class="map-footer">Projeção equiretangular simplificada · Escala indicativa</div>
+      </div>
+
+      <div class="action-btns">
+        <button class="sec-btn" onclick="copiarResultado()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copiar resultado
+        </button>
+        <button class="sec-btn" onclick="abrirGoogleMaps()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          Abrir no Google Maps
+        </button>
+        <button class="sec-btn" onclick="compartilharURL()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          Compartilhar link
+        </button>
+      </div>
+    </div>
+
+    <footer>
+      GeoDistância · Fórmula de Haversine · Raio terrestre WGS-84 = 6 371 km
+    </footer>
+  </div>
+
+  <script>
+    let lastLat1, lastLon1, lastLat2, lastLon2;
+
+    function haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function azimuth(lat1, lon1, lat2, lon2) {
+      const toRad = d => d * Math.PI / 180;
+      const toDeg = r => r * 180 / Math.PI;
+      const dLon = toRad(lon2 - lon1);
+      const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+      return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('error-msg');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function hideError() {
+      document.getElementById('error-msg').style.display = 'none';
+    }
+
+    function calcular() {
+      hideError();
+      const lat1 = parseFloat(document.getElementById('lat1').value);
+      const lon1 = parseFloat(document.getElementById('lon1').value);
+      const lat2 = parseFloat(document.getElementById('lat2').value);
+      const lon2 = parseFloat(document.getElementById('lon2').value);
+
+      if ([lat1, lon1, lat2, lon2].some(isNaN)) { showError('Preencha todas as coordenadas corretamente.'); return; }
+      if (lat1 < -90 || lat1 > 90 || lat2 < -90 || lat2 > 90) { showError('Latitude deve estar entre -90° e 90°.'); return; }
+      if (lon1 < -180 || lon1 > 180 || lon2 < -180 || lon2 > 180) { showError('Longitude deve estar entre -180° e 180°.'); return; }
+
+      const km = haversine(lat1, lon1, lat2, lon2);
+      const mi = km * 0.621371;
+      const az = azimuth(lat1, lon1, lat2, lon2);
+
+      document.getElementById('res-km').textContent = km >= 1 ? km.toFixed(2) : (km * 1000).toFixed(0) + ' m';
+      if (km >= 1) document.getElementById('res-km').textContent = km.toFixed(2);
+      else { document.getElementById('res-km').textContent = (km * 1000).toFixed(0); document.querySelector('.metric-card:first-child .metric-unit').textContent = 'metros'; }
+      document.getElementById('res-mi').textContent = mi.toFixed(2);
+      document.getElementById('res-az').textContent = az.toFixed(1) + '°';
+      document.getElementById('map-coords').textContent = `${km.toFixed(1)} km`;
+
+      lastLat1 = lat1; lastLon1 = lon1; lastLat2 = lat2; lastLon2 = lon2;
+
+      const res = document.getElementById('results');
+      res.style.display = 'block';
+      res.style.animation = 'none';
+      requestAnimationFrame(() => { res.style.animation = 'fadeUp 0.4s ease both'; });
+
+      setTimeout(() => desenharMapa(lat1, lon1, lat2, lon2), 50);
+      atualizarURL(lat1, lon1, lat2, lon2);
+    }
+
+    function desenharMapa(lat1, lon1, lat2, lon2) {
+      const canvas = document.getElementById('map-canvas');
+      const W = canvas.offsetWidth;
+      const H = 260;
+      canvas.width = W * (window.devicePixelRatio || 1);
+      canvas.height = H * (window.devicePixelRatio || 1);
+      canvas.style.width = W + 'px';
+      canvas.style.height = H + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+
+      ctx.fillStyle = '#111520';
+      ctx.fillRect(0, 0, W, H);
+
+      const pad = 48;
+      const rangeX = Math.max(Math.abs(lon2 - lon1) * 1.5, 6);
+      const rangeY = Math.max(Math.abs(lat2 - lat1) * 1.5, 6);
+      const midLon = (lon1 + lon2) / 2;
+      const midLat = (lat1 + lat2) / 2;
+      const minLon = midLon - rangeX / 2;
+      const minLat = midLat - rangeY / 2;
+
+      const cx = lon => pad + ((lon - minLon) / rangeX) * (W - pad * 2);
+      const cy = lat => H - pad - ((lat - minLat) / rangeY) * (H - pad * 2);
+
+      // Grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 5; i++) {
+        const y = pad + i * (H - pad * 2) / 5;
+        ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke();
+        const x = pad + i * (W - pad * 2) / 5;
+        ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, H - pad); ctx.stroke();
+      }
+
+      // Lat/lon labels
+      ctx.fillStyle = 'rgba(107,117,144,0.7)';
+      ctx.font = '10px DM Mono, monospace';
+      ctx.textAlign = 'center';
+      for (let i = 0; i <= 3; i++) {
+        const lonVal = minLon + i * rangeX / 3;
+        const x = cx(lonVal);
+        ctx.fillText(lonVal.toFixed(1) + '°', x, H - 14);
+        const latVal = minLat + i * rangeY / 3;
+        const y = cy(latVal);
+        ctx.textAlign = 'right';
+        ctx.fillText(latVal.toFixed(1) + '°', pad - 6, y + 4);
+        ctx.textAlign = 'center';
+      }
+
+      // Glow line
+      const ax = cx(lon1), ay = cy(lat1);
+      const bx = cx(lon2), by = cy(lat2);
+
+      const grad = ctx.createLinearGradient(ax, ay, bx, by);
+      grad.addColorStop(0, 'rgba(124,111,247,0.8)');
+      grad.addColorStop(1, 'rgba(255,107,74,0.8)');
+
+      ctx.shadowColor = '#7c6ff7';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.shadowBlur = 0;
+
+      // Distance label
+      const mx = (ax + bx) / 2, my = (ay + by) / 2;
+      const km = haversine(lat1, lon1, lat2, lon2);
+      ctx.fillStyle = '#00e5a0';
+      ctx.font = 'bold 13px Syne, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(km.toFixed(1) + ' km', mx, my - 12);
+
+      // Point A
+      ctx.shadowColor = '#7c6ff7';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#7c6ff7';
+      ctx.beginPath(); ctx.arc(ax, ay, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px DM Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('A', ax, ay + 4);
+      ctx.fillStyle = 'rgba(138,148,176,0.9)';
+      ctx.font = '10px DM Mono, monospace';
+      ctx.fillText(lat1.toFixed(3) + ', ' + lon1.toFixed(3), ax, ay + 22);
+
+      // Point B
+      ctx.shadowColor = '#ff6b4a';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#ff6b4a';
+      ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px DM Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('B', bx, by + 4);
+      ctx.fillStyle = 'rgba(138,148,176,0.9)';
+      ctx.font = '10px DM Mono, monospace';
+      ctx.fillText(lat2.toFixed(3) + ', ' + lon2.toFixed(3), bx, by + 22);
+    }
+
+    function useMyLocation(point) {
+      if (!navigator.geolocation) { alert('Geolocalização não disponível neste navegador.'); return; }
+      navigator.geolocation.getCurrentPosition(pos => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lon = pos.coords.longitude.toFixed(6);
+        if (point === 'A') { document.getElementById('lat1').value = lat; document.getElementById('lon1').value = lon; }
+        else { document.getElementById('lat2').value = lat; document.getElementById('lon2').value = lon; }
+      }, () => alert('Não foi possível obter a localização. Verifique as permissões do navegador.'));
+    }
+
+    function swapPoints() {
+      const swap = (a, b) => { const t = document.getElementById(a).value; document.getElementById(a).value = document.getElementById(b).value; document.getElementById(b).value = t; };
+      swap('lat1', 'lat2'); swap('lon1', 'lon2');
+    }
+
+    function limpar() {
+      ['lat1','lon1','lat2','lon2'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('results').style.display = 'none';
+      hideError();
+      history.replaceState({}, '', window.location.pathname);
+    }
+
+    function copiarResultado() {
+      if (lastLat1 == null) return;
+      const km = document.getElementById('res-km').textContent;
+      const mi = document.getElementById('res-mi').textContent;
+      const az = document.getElementById('res-az').textContent;
+      const txt = `GeoDistância\nPonto A: ${lastLat1}, ${lastLon1}\nPonto B: ${lastLat2}, ${lastLon2}\nDistância: ${km} km / ${mi} mi\nAzimute: ${az}`;
+      navigator.clipboard.writeText(txt).then(() => alert('Resultado copiado para a área de transferência!'));
+    }
+
+    function abrirGoogleMaps() {
+      if (lastLat1 == null) return;
+      window.open(`https://www.google.com/maps/dir/${lastLat1},${lastLon1}/${lastLat2},${lastLon2}`, '_blank');
+    }
+
+    function atualizarURL(lat1, lon1, lat2, lon2) {
+      try {
+        const params = new URLSearchParams({ lat1, lon1, lat2, lon2 });
+        history.replaceState({}, '', '?' + params.toString());
+      } catch (e) { /* iframe ou restrição de segurança — ignorar */ }
+    }
+
+    function compartilharURL() {
+      try {
+        const params = new URLSearchParams({ lat1: lastLat1, lon1: lastLon1, lat2: lastLat2, lon2: lastLon2 });
+        const url = window.location.origin + window.location.pathname + '?' + params.toString();
+        navigator.clipboard.writeText(url).then(() => alert('Link copiado! Compartilhe com quem quiser.'));
+      } catch (e) {
+        alert('Compartilhamento por URL disponível apenas quando hospedado em servidor.');
+      }
+    }
+
+    function carregarDaURL() {
+      try {
+        const p = new URLSearchParams(window.location.search);
+        if (p.get('lat1') && p.get('lon1') && p.get('lat2') && p.get('lon2')) {
+          document.getElementById('lat1').value = p.get('lat1');
+          document.getElementById('lon1').value = p.get('lon1');
+          document.getElementById('lat2').value = p.get('lat2');
+          document.getElementById('lon2').value = p.get('lon2');
+          calcular();
+        }
+      } catch (e) { /* ignorar */ }
+    }
+
+    window.addEventListener('keydown', e => { if (e.key === 'Enter') calcular(); });
+    window.addEventListener('resize', () => {
+      if (lastLat1 != null) desenharMapa(lastLat1, lastLon1, lastLat2, lastLon2);
+    });
+    window.addEventListener('load', carregarDaURL);
+  </script>
+</body>
+</html>
